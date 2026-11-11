@@ -5,7 +5,7 @@
   Lo produce build.js a partir de index.src.html, que es el archivo que se
   edita. Cualquier cambio hecho acá lo pisa el próximo `node build.js`.
 
-  Generado: 2026-10-17T19:44:02.724Z
+  Generado: 2026-11-11T12:03:35.714Z
   Babel:    7.24.0 (compilado en build, no en el navegador)
 -->
 <html lang="es-AR">
@@ -4486,6 +4486,38 @@ function sucursalDelPrecio(superNombre, regionCodigo) {
   const suc = sucursalCencosud(superNombre, regionCodigo);
   return suc ? suc[1] : null;
 }
+
+// De qué ZONA es el precio que muestra la tarjeta, o null si no hace falta decirlo.
+//
+// Por qué existe: el precio de La Anónima varía por zona (la misma leche vale
+// $2.120 en Córdoba, $2.440 en Neuquén y $2.560 en Comodoro) y hoy se scrapea
+// UNA sola plaza, Córdoba (LAANONIMA_SUCURSAL = 176 en scraper.py), para todos
+// los usuarios. Sin aclararlo, alguien en Neuquén compara con el precio de su
+// zona en la web y cree que Convi se equivoca (reporte #4, 04/11/2026).
+//
+// - Precio regional (precio_regional): es el de la región elegida, así que se
+//   dice cuál. Es lo que va a pasar solo si algún día se scrapean más regiones.
+// - Precio nacional: sólo se aclara en las cadenas de PLAZA_PRECIO_NACIONAL. En
+//   el resto (Coto, Dia, Dino...) el precio es único y aclarar una zona sugeriría
+//   una precisión que no existe.
+//
+// Si se cambia la plaza de scraper.py, cambiar también esta tabla.
+const REGION_NOMBRE = {
+  caba_gba: "CABA / GBA",
+  la_plata: "La Plata",
+  santa_fe_rosario: "Santa Fe / Rosario",
+  cordoba: "Córdoba",
+  mendoza: "Mendoza",
+  tucuman: "Tucumán",
+  salta: "Salta"
+};
+const PLAZA_PRECIO_NACIONAL = {
+  "La Anónima": "Córdoba"
+};
+function zonaDelPrecio(p, regionCodigo) {
+  if (p.precio_regional) return REGION_NOMBRE[regionCodigo] || null;
+  return PLAZA_PRECIO_NACIONAL[p.supermercado] || null;
+}
 function buildVtexCartUrl(superNombre, items, regionCodigo) {
   const baseUrl = BASE_URLS[superNombre];
   if (!baseUrl) return null;
@@ -4821,35 +4853,94 @@ function cargarCarritoEnDino(items, {
   });
 }
 
-// --- La Anónima: sólo guía manual ------------------------------------------
-// Agregar es `PUT /carrito/super/articulo/<cod-anonima>` y NO hay forma de
-// dispararlo desde otro origen (re-verificado el 2026-08-27): el preflight
-// contesta `Access-Control-Allow-Origin: *` pero nunca `Allow-Credentials`, así
-// que el navegador no adjunta la cookie `cart-token-super`; una navegación o un
-// form sólo emiten GET/POST y el sitio devuelve 405 a todo lo que no sea PUT
-// (incluido `_method=PUT`); y tampoco se puede armar el carrito del lado
-// servidor, porque siempre emite un token nuevo e ignora el que le pasemos.
+// --- Carga automática del carrito de La Anónima -----------------------------
+// El sitio nuevo (www) NO tiene forma de recibir un carrito desde otro origen:
+// agregar es `PUT /carrito/super/articulo/<cod>`, el preflight contesta
+// `Access-Control-Allow-Origin: *` sin `Allow-Credentials` (el navegador no
+// adjunta la cookie del carrito) y GET/POST dan 405. Re-verificado el 2026-11-11.
 //
-// SÍ funciona correr ese PUT desde adentro de su propio sitio, y se implementó
-// como un marcador (bookmarklet) que el usuario guardaba una vez. **Se quitó el
-// 2026-08-27 por pedido del usuario: no anda ni en el teléfono ni en la
-// computadora.** Safari de iOS directamente se niega a ejecutar bookmarklets
-// ("JavaScript is not allowed to be used this way") y en escritorio tampoco le
-// funcionó. El mecanismo era correcto —probado end-to-end contra el sitio real,
-// cargó 2 de 2 productos— pero la VÍA DE ENTREGA no sobrevive a los navegadores
-// de verdad, que es lo único que importa. Si alguna vez se retoma, lo primero a
-// resolver es cómo se le entrega el script al usuario, no si el PUT anda.
+// La puerta está en el sitio VIEJO, que sigue vivo y escribe en el mismo carrito:
 //
-// Queda entonces un solo camino, que anda en todos lados: abrir la ficha de cada
-// producto y agregar desde el sitio. `producto.url` ya viene absoluta (el
-// scraper hace urljoin), así que urlEnSuper la abre directo.
+//   GET super.laanonima.com.ar/paginas/ecms_ajax.php
+//       ?agregar_carrito=<cod-anonima>&cantidad=<N>&id_sucursal=<suc>
+//
+// Es un GET, así que va por el mismo encadenado de navegaciones que Coto.
+// Probado el 2026-11-11 con una cuenta real, disparado desde otro dominio.
+// Cuatro cosas que hay que respetar:
+//
+// 1. EXIGE SESIÓN INICIADA. Sin sesión contesta igual (hasta dice "se agregó
+//    con éxito") pero lo guarda en un carrito del sitio viejo que www no
+//    muestra, y que tampoco aparece al ingresar después.
+// 2. `id_sucursal` ES OBLIGATORIO Y TIENE QUE SER LA SUCURSAL QUE EL USUARIO
+//    ELIGIÓ EN LA ANÓNIMA. Sin el parámetro, o con otra sucursal, no agrega y no
+//    avisa. Desde acá no se puede leer cuál eligió (es una cookie de ellos), así
+//    que se la preguntamos y la recordamos.
+// 3. LA RESPUESTA ES SIEMPRE UN "Fatal error" DE PHP, aunque el producto entre
+//    (un `Redis::setTimeout()` roto de su lado, después de guardar). El usuario
+//    lo ve pasar en la pestaña y el modal se lo avisa. No sirve como señal de
+//    éxito ni de fracaso: por eso la lista manual queda siempre a mano.
+// 4. El código es el `cod-anonima` (nuestro `product_id`), NO el `sku_id` de la
+//    URL de la ficha. Ningún listado se lo manda al front: se pide al abrir el
+//    modal (GET /laanonima/codigos-carrito).
+//
+// La cantidad es absoluta (3 y después 1 deja 1): reintentar es seguro.
+// Es código viejo de ellos y puede desaparecer sin aviso. Si pasa, el síntoma es
+// que la cadena corre y el carrito queda vacío.
 const LAANONIMA_STORE_URL = `${BASE_URLS["La Anónima"]}/supermercado/`;
 const LAANONIMA_CART_URL = `${BASE_URLS["La Anónima"]}/carrito`;
+const LAANONIMA_ADD_URL = "https://super.laanonima.com.ar/paginas/ecms_ajax.php";
+const LAANONIMA_ADD_DELAY_MS = 1500;
+const LAANONIMA_SUC_KEY = "convi_laanonima_sucursal";
 
-// Ventana compartida para abrir fichas una por una: reusar el NOMBRE hace que
-// cada ficha reemplace a la anterior en vez de dejar una pestaña por producto.
+// Una sola pestaña para todo: el login, la cadena de carga y las fichas del
+// camino manual reusan el NOMBRE, así cada navegación reemplaza a la anterior.
 // En el teléfono eso es la diferencia entre 15 pestañas abiertas y una sola.
+// Por eso ninguno de esos `window.open` puede llevar `noopener` (con él el
+// navegador ignora el nombre y además perdemos el handle para redirigirla).
 const LAANONIMA_FICHA_WIN = "convi_laanonima_ficha";
+
+// Sucursales con súper online, por provincia: [id, nombre]. El id es el
+// `idSucursalSuper` de `api.laanonima.com.ar/sucursal/<cp>` (el valor de su
+// cookie `Id-Sucursal-Super`). Relevado el 2026-11-11 sobre 41 códigos postales.
+// Si abren una plaza nueva hay que sumarla acá: con una sucursal que no está en
+// la lista el usuario no puede cargar solo, pero le queda el camino manual.
+const LAANONIMA_SUCURSALES = [["Chaco", [[165, "Resistencia"]]], ["Chubut", [[47, "Comodoro Rivadavia (13 de Diciembre)"], [41, "Puerto Madryn"], [164, "Rada Tilly"], [33, "Trelew"]]], ["Córdoba", [[178, "Córdoba — Jacinto Ríos"], [176, "Córdoba — Lugones"], [177, "Córdoba — Rivera"], [179, "Córdoba — Ruta 9"]]], ["La Pampa", [[105, "General Pico"], [91, "Santa Rosa"]]], ["Misiones", [[185, "Posadas"]]], ["Neuquén", [[154, "Cutral Có"], [8, "Neuquén — Paseo de la Patagonia"], [100, "San Martín de los Andes"], [79, "Zapala"]]], ["Río Negro", [[4, "Bariloche — Centro"], [6, "Bariloche — Km 13"], [32, "Viedma"]]], ["Salta", [[183, "Salta — Paseo Shopping"]]], ["San Juan", [[180, "San Juan"]]], ["Santa Cruz", [[59, "Río Gallegos"]]], ["Santa Fe", [[186, "Rosario"], [163, "Venado Tuerto"]]], ["Santiago del Estero", [[184, "Santiago del Estero"]]], ["Tierra del Fuego", [[70, "Río Grande"], [75, "Ushuaia"]]], ["Tucumán", [[182, "Tucumán — Zona Norte"], [181, "Tucumán — Zona Sur"]]]];
+function laanonimaSucursalGuardada() {
+  try {
+    const v = localStorage.getItem(LAANONIMA_SUC_KEY) || "";
+    const existe = LAANONIMA_SUCURSALES.some(([, lista]) => lista.some(([id]) => String(id) === v));
+    return existe ? v : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+// El id de NUESTRA fila de producto, que es la clave del mapa de códigos.
+function laanonimaIdFila(item) {
+  const id = item.producto && item.producto.id || item.producto_id;
+  return id == null ? null : String(id);
+}
+function buildLaAnonimaAddUrl(item, codigos, sucursal) {
+  const cod = codigos && codigos[laanonimaIdFila(item)];
+  // Sólo dígitos: el valor va pegado a una URL de otro sitio.
+  if (!cod || !/^\d+$/.test(String(cod)) || !/^\d+$/.test(String(sucursal || ""))) return null;
+  const n = Number(item.cantidad);
+  const qty = Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 99) : 1;
+  return `${LAANONIMA_ADD_URL}?agregar_carrito=${cod}&cantidad=${qty}&id_sucursal=${sucursal}`;
+}
+function cargarCarritoEnLaAnonima(items, codigos, sucursal, {
+  onProgreso,
+  onFin
+}) {
+  return cargarCarritoEncadenado({
+    pasos: items.map(i => buildLaAnonimaAddUrl(i, codigos, sucursal)).filter(Boolean),
+    winName: LAANONIMA_FICHA_WIN,
+    urlFinal: LAANONIMA_CART_URL,
+    delayMs: LAANONIMA_ADD_DELAY_MS,
+    onProgreso,
+    onFin
+  });
+}
 
 // true cuando la "promoción" es sólo el % de descuento (redundante con el pill de la card)
 function esPromoDescuento(promo) {
@@ -5030,7 +5121,7 @@ function Modal({
       color: hasOffer ? "var(--danger)" : "var(--text-primary)",
       letterSpacing: "-1px"
     }
-  }, fmt(producto.precio)), producto.precio_regional && /*#__PURE__*/React.createElement("span", {
+  }, fmt(producto.precio)), (producto.precio_regional || zonaDelPrecio(producto, regionCodigo)) && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 10,
       fontWeight: 800,
@@ -5039,7 +5130,7 @@ function Modal({
       padding: "3px 10px",
       borderRadius: 10
     }
-  }, "\uD83D\uDCCD precio de tu regi\xF3n")), producto.precio_original && /*#__PURE__*/React.createElement("div", {
+  }, "\uD83D\uDCCD ", zonaDelPrecio(producto, regionCodigo) ? `precio de ${zonaDelPrecio(producto, regionCodigo)}` : "precio de tu región")), producto.precio_original && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: 8,
@@ -5835,6 +5926,27 @@ function ConfirmCompraModal({
   const cargaTimer = React.useRef(null);
   const vueltaTimer = React.useRef(null);
 
+  // La Anónima: códigos de carrito (null = pidiendo, objeto = mapa id→código,
+  // "error" = no se pudieron traer) y la sucursal que el usuario dice tener
+  // elegida en su sitio. Ver cargarCarritoEnLaAnonima.
+  const [codigosLA, setCodigosLA] = React.useState(null);
+  const [sucursalLA, setSucursalLA] = React.useState(laanonimaSucursalGuardada);
+  const idsLA = superNombre === "La Anónima" ? items.map(laanonimaIdFila).filter(Boolean).join(",") : "";
+  React.useEffect(() => {
+    if (!idsLA) return;
+    let vivo = true;
+    setCodigosLA(null);
+    fetch(`${API}/laanonima/codigos-carrito?ids=${idsLA}`).then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+      if (vivo) setCodigosLA(d && typeof d === "object" ? d : {});
+    }).catch(() => {
+      if (vivo) setCodigosLA("error");
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [idsLA]);
+  const codigosLAok = codigosLA && typeof codigosLA === "object" ? codigosLA : null;
+
   // Qué fichas ya abrió, para no perder el hilo cargando a mano en el teléfono.
   // Es "abierto", NO "agregado": desde acá no hay forma de saber si tocó el botón
   // del súper (leer su carrito es cross-origin), así que la tilde no promete más
@@ -5906,9 +6018,12 @@ function ConfirmCompraModal({
   const esLaAnonima = superNombre === "La Anónima";
 
   // Sólo se pueden autocargar los que tienen sku_id; el resto queda para la lista manual.
-  const autocargables = superNombre === "Coto" ? items.filter(i => buildCotoAddUrl(i.producto, i.cantidad)) : esLaGallega ? items.filter(i => buildLaGallegaAddSteps(i.producto, i.cantidad).length) : esAtomo ? items.filter(i => buildAtomoAddSteps(i.producto, i.cantidad).length) : esDino ? items.filter(i => buildDinoCartUrl(i.producto, i.cantidad)) : [];
+  const autocargables = superNombre === "Coto" ? items.filter(i => buildCotoAddUrl(i.producto, i.cantidad)) : esLaGallega ? items.filter(i => buildLaGallegaAddSteps(i.producto, i.cantidad).length) : esAtomo ? items.filter(i => buildAtomoAddSteps(i.producto, i.cantidad).length) : esDino ? items.filter(i => buildDinoCartUrl(i.producto, i.cantidad)) : esLaAnonima
+  // Sin sucursal elegida igual cuentan: lo que les falta lo pide el modal.
+  ? items.filter(i => codigosLAok && codigosLAok[laanonimaIdFila(i)]) : [];
   function handleCargar() {
     if (!autocargables.length) return;
+    if (esLaAnonima && !sucursalLA) return;
     // A partir de acá la pestaña la maneja el encadenado, que la reusa por
     // nombre: dos vigilantes sobre el mismo handle se pisarían.
     if (vueltaTimer.current) {
@@ -5919,7 +6034,7 @@ function ConfirmCompraModal({
       actual: 0,
       total: autocargables.length
     });
-    const cargar = esLaGallega ? cargarCarritoEnLaGallega : esAtomo ? cargarCarritoEnAtomo : esDino ? cargarCarritoEnDino : cargarCarritoEnCoto;
+    const cargar = esLaAnonima ? (its, cbs) => cargarCarritoEnLaAnonima(its, codigosLAok, sucursalLA, cbs) : esLaGallega ? cargarCarritoEnLaGallega : esAtomo ? cargarCarritoEnAtomo : esDino ? cargarCarritoEnDino : cargarCarritoEnCoto;
     cargaTimer.current = cargar(autocargables, {
       onProgreso: (actual, total) => setCarga({
         actual,
@@ -5933,12 +6048,12 @@ function ConfirmCompraModal({
     if (!cargaTimer.current) setCarga("bloqueado");
   }
 
-  // La Anónima: su carrito no se puede llenar desde otro origen (ver constantes
-  // LAANONIMA_*). Así que el camino es uno solo y anda en todos lados: abrir la
-  // ficha de cada producto y agregar desde el sitio de La Anónima. El marcador
-  // que hacía esto de un toque se quitó el 2026-08-27 —no funcionaba ni en iOS ni
-  // en escritorio— y con él se fue la única parte que necesitaba el `product_id`.
+  // La Anónima: mismo encadenado que Coto, con dos diferencias que justifican
+  // la rama propia (ver cargarCarritoEnLaAnonima): hay que preguntarle la
+  // sucursal, y su sitio no avisa si un producto entró. Por eso la lista manual
+  // —abrir la ficha y agregar desde ahí— queda siempre visible debajo.
   if (esLaAnonima) {
+    const cargando = carga && typeof carga === "object";
     return /*#__PURE__*/React.createElement("div", {
       className: "modal-overlay",
       onClick: onClose
@@ -5949,29 +6064,102 @@ function ConfirmCompraModal({
       className: "confirm-title"
     }, "Comprar en La An\xF3nima \u2014 Paso 1 de 2"), /*#__PURE__*/React.createElement("p", {
       className: "confirm-desc"
-    }, "Abr\xED el sitio, inici\xE1 sesi\xF3n y eleg\xED tu sucursal (te va a pedir el c\xF3digo postal). Sin sucursal elegida La An\xF3nima no deja agregar nada al carrito."), /*#__PURE__*/React.createElement("div", {
+    }, "Abr\xED el sitio, ", /*#__PURE__*/React.createElement("strong", null, "inici\xE1 sesi\xF3n"), " y ", /*#__PURE__*/React.createElement("strong", null, "eleg\xED tu sucursal"), " (te va a pedir el c\xF3digo postal). Sin las dos cosas La An\xF3nima no guarda lo que le cargamos. Despu\xE9s volv\xE9 ac\xE1."), /*#__PURE__*/React.createElement("div", {
       className: "confirm-btns"
     }, /*#__PURE__*/React.createElement("button", {
       className: "confirm-btn primary",
       onClick: () => {
-        window.open(LAANONIMA_STORE_URL, "_blank", "noopener,noreferrer");
+        vigilarVuelta(window.open(LAANONIMA_STORE_URL, LAANONIMA_FICHA_WIN));
         setPaso("manual");
       }
     }, "Abrir La An\xF3nima para ingresar \u2192"), /*#__PURE__*/React.createElement("button", {
       className: "confirm-btn secondary",
       onClick: onClose
-    }, "Cancelar"))) : paso === "manual" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    }, "Cancelar"))) : paso === "manual" && cargando ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       className: "confirm-title"
     }, "Comprar en La An\xF3nima \u2014 Paso 2 de 2"), /*#__PURE__*/React.createElement("p", {
       className: "confirm-desc"
-    }, "Toc\xE1 ", /*#__PURE__*/React.createElement("strong", null, "Abrir"), " en cada producto y, en la ficha de La An\xF3nima, toc\xE1", /*#__PURE__*/React.createElement("strong", null, " Agregar al Carrito"), ". Volv\xE9 ac\xE1 y segu\xED con el siguiente: las fichas se abren siempre en la misma pesta\xF1a, as\xED no se te llena el tel\xE9fono de pesta\xF1as."), /*#__PURE__*/React.createElement("div", {
-      className: "confirm-warning"
-    }, "\u26A0\uFE0F El precio puede variar seg\xFAn la sucursal que elijas: los que ves ac\xE1 son de una sucursal de referencia."), items.length > 1 && /*#__PURE__*/React.createElement("p", {
-      className: "confirm-desc",
+    }, "Cargando en La An\xF3nima\u2026 ", /*#__PURE__*/React.createElement("strong", null, carga.actual, " de ", carga.total), ". No cierres la pesta\xF1a que se abri\xF3."), /*#__PURE__*/React.createElement("div", {
       style: {
-        margin: "10px 0 0"
+        height: 8,
+        borderRadius: 20,
+        background: "var(--border-light)",
+        overflow: "hidden",
+        margin: "4px 0 14px"
       }
-    }, /*#__PURE__*/React.createElement("strong", null, abiertos.length, " de ", items.length), " abiertos."), /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        height: "100%",
+        borderRadius: 20,
+        background: "var(--success)",
+        transition: "width .3s ease",
+        width: `${Math.round(carga.actual / Math.max(1, carga.total) * 100)}%`
+      }
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "confirm-warning"
+    }, "\uD83D\uDCA1 En esa pesta\xF1a vas a ver pasar un texto de error en ingl\xE9s. Es normal: el sitio de La An\xF3nima lo muestra aunque el producto se haya agregado."), /*#__PURE__*/React.createElement("div", {
+      className: "confirm-btns"
+    }, /*#__PURE__*/React.createElement("button", {
+      className: "confirm-btn secondary",
+      onClick: () => {
+        if (cargaTimer.current) clearInterval(cargaTimer.current);
+        cargaTimer.current = null;
+        setCarga(null);
+      }
+    }, "Cancelar carga"))) : paso === "manual" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "confirm-title"
+    }, "Comprar en La An\xF3nima \u2014 Paso 2 de 2"), /*#__PURE__*/React.createElement("p", {
+      className: "confirm-desc"
+    }, "Cargamos todo de una en tu carrito de La An\xF3nima. Ten\xE9s que tener la ", /*#__PURE__*/React.createElement("strong", null, "sesi\xF3n iniciada"), " y decirnos ", /*#__PURE__*/React.createElement("strong", null, "la misma sucursal"), " que elegiste en su sitio: con otra, no carga nada."), /*#__PURE__*/React.createElement("select", {
+      className: "auth-input",
+      "aria-label": "Tu sucursal de La An\xF3nima",
+      value: sucursalLA,
+      style: {
+        marginBottom: 10
+      },
+      onChange: e => {
+        const v = e.target.value;
+        setSucursalLA(v);
+        try {
+          localStorage.setItem(LAANONIMA_SUC_KEY, v);
+        } catch (err) {}
+      }
+    }, /*#__PURE__*/React.createElement("option", {
+      value: ""
+    }, "Eleg\xED tu sucursal de La An\xF3nima\u2026"), LAANONIMA_SUCURSALES.map(([prov, lista]) => /*#__PURE__*/React.createElement("optgroup", {
+      key: prov,
+      label: prov
+    }, lista.map(([id, nombre]) => /*#__PURE__*/React.createElement("option", {
+      key: id,
+      value: String(id)
+    }, nombre))))), /*#__PURE__*/React.createElement("div", {
+      className: "confirm-btns",
+      style: {
+        marginBottom: 6
+      }
+    }, /*#__PURE__*/React.createElement("button", {
+      className: "confirm-btn primary",
+      onClick: handleCargar,
+      disabled: !autocargables.length || !sucursalLA
+    }, codigosLA === null ? "Preparando…" : `⚡ Cargar ${autocargables.length === 1 ? "el producto" : `los ${autocargables.length} productos`} en La Anónima →`)), codigosLA === "error" && /*#__PURE__*/React.createElement("div", {
+      className: "confirm-warning"
+    }, "\u26A0\uFE0F No pudimos preparar la carga autom\xE1tica. Prob\xE1 de nuevo en un rato o agreg\xE1 los productos desde la lista de abajo."), codigosLAok && autocargables.length < items.length && /*#__PURE__*/React.createElement("div", {
+      className: "confirm-warning"
+    }, "\u26A0\uFE0F ", items.length - autocargables.length, " de ", items.length, " no se pueden cargar solos \u2014 agregalos desde la lista de abajo."), carga === "bloqueado" && /*#__PURE__*/React.createElement("div", {
+      className: "confirm-warning"
+    }, "\u26A0\uFE0F Tu navegador bloque\xF3 la pesta\xF1a emergente. Permitila para laanonima.com.ar y prob\xE1 de nuevo, o carg\xE1 los productos uno por uno ac\xE1 abajo."), carga === "listo" && /*#__PURE__*/React.createElement("div", {
+      className: "confirm-warning"
+    }, "\u2705 Listo. Revis\xE1 el carrito en la pesta\xF1a de La An\xF3nima. Si qued\xF3 vac\xEDo, fijate que la sesi\xF3n est\xE9 iniciada y que la sucursal sea la misma, y volv\xE9 a cargar: no se duplica nada."), /*#__PURE__*/React.createElement("div", {
+      className: "confirm-warning"
+    }, "\u26A0\uFE0F El precio puede variar seg\xFAn tu sucursal: los que ves ac\xE1 son de una sucursal de referencia."), /*#__PURE__*/React.createElement("div", {
+      className: "confirm-section-label",
+      style: {
+        fontSize: 12,
+        fontWeight: 800,
+        color: "var(--text-secondary)",
+        margin: "14px 0 8px"
+      }
+    }, "O agregalos uno por uno", items.length > 1 && abiertos.length > 0 ? ` — ${abiertos.length} de ${items.length} abiertos` : ""), /*#__PURE__*/React.createElement("div", {
       className: "confirm-item-list"
     }, items.map((i, idx) => {
       const url = urlEnSuper(i.producto);
@@ -6385,8 +6573,7 @@ function CarritoView({
     const llegaAcá = superLlegaA(superNombre, regionCodigo);
     // Los VTEX compran con la URL masiva: si no hay ni un ítem con SKU no hay
     // nada que abrir, y el bloque de al lado avisa que falta el próximo scrape.
-    // Los de carga encadenada no dependen de cartUrl. La Anónima tampoco: abre
-    // el modal de guía manual (sin carga automática, ver ConfirmCompraModal).
+    // Los de carga encadenada (La Anónima incluida) no dependen de cartUrl.
     const puedeComprar = llegaAcá && (esDino || esCoto || esLaGallega || esAtomo || esLaAnonima || esVtex && !!cartUrl);
     return /*#__PURE__*/React.createElement("div", {
       key: superNombre,
@@ -10416,10 +10603,10 @@ const ProductCard = React.memo(function ProductCard({
     className: "card-price-block"
   }, /*#__PURE__*/React.createElement("span", {
     className: `card-price ${hasOffer ? "offer" : ""}`
-  }, fmt(p.precio)), p.precio_regional && /*#__PURE__*/React.createElement("span", {
+  }, fmt(p.precio)), (p.precio_regional || zonaDelPrecio(p, regionCodigo)) && /*#__PURE__*/React.createElement("span", {
     className: "card-region",
-    title: sucursalDelPrecio(p.supermercado, regionCodigo) ? `Precio de la sucursal ${sucursalDelPrecio(p.supermercado, regionCodigo)}` : "Precio de tu región"
-  }, "\uD83D\uDCCD tu regi\xF3n"), (hasOffer || p.precio_original) && /*#__PURE__*/React.createElement("div", {
+    title: sucursalDelPrecio(p.supermercado, regionCodigo) ? `Precio de la sucursal ${sucursalDelPrecio(p.supermercado, regionCodigo)}` : zonaDelPrecio(p, regionCodigo) ? `Precio de ${zonaDelPrecio(p, regionCodigo)}. En ${p.supermercado} el precio cambia según la zona.` : "Precio de tu región"
+  }, "\uD83D\uDCCD ", zonaDelPrecio(p, regionCodigo) || "tu región"), (hasOffer || p.precio_original) && /*#__PURE__*/React.createElement("div", {
     className: "card-price-side"
   }, hasOffer && /*#__PURE__*/React.createElement("span", {
     className: "card-discount-inline"
