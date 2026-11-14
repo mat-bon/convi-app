@@ -5,7 +5,7 @@
   Lo produce build.js a partir de index.src.html, que es el archivo que se
   edita. Cualquier cambio hecho acá lo pisa el próximo `node build.js`.
 
-  Generado: 2026-11-11T12:03:35.714Z
+  Generado: 2026-11-14T13:51:23.853Z
   Babel:    7.24.0 (compilado en build, no en el navegador)
 -->
 <html lang="es-AR">
@@ -2844,6 +2844,262 @@
     .lg-total-btn.bloqueado { background: var(--text-muted); }
     .lg-total-btn.bloqueado:hover { background: var(--accent-dark); }
 
+    /* =====================================================================
+       EL CELULAR, ORDENADO (2026-11-14)
+       Medido en 375×812 antes de este bloque: el encabezado fijo ocupaba
+       178 px (22% de la pantalla), el primer producto aparecía a los 777 px,
+       cada tarjeta medía ~690 px de alto y la comparación de la lista mostraba
+       un súper y medio de ocho. La app hace lo mismo que antes; cambia dónde
+       está cada cosa hasta 768 px. De ahí para arriba no se toca nada.
+
+       Va AL FINAL de la hoja a propósito: varias reglas de acá pisan a otras
+       de igual especificidad (los bloques de 768 y 360 del encabezado, el de
+       1024 de los filtros), y ganan sólo por venir después. Si este bloque se
+       mueve hacia arriba, el encabezado vuelve a armarse en tres filas.
+       ===================================================================== */
+
+    /* Piezas que existen sólo en el celular: apagadas hasta la media query. */
+    .nav-inferior, .orden-select,
+    .lista-titular-cta, .lista-ranking, .lista-ver-tabla { display: none; }
+
+    /* El carrito en la ficha y la hoja de "Cuenta" valen en cualquier ancho. */
+    .modal-lista-btn.sec { margin-top: 8px; background: var(--surface); color: var(--ink); }
+    .modal-lista-btn.sec:hover { background: var(--surface-2); }
+    .modal-lista-btn.sec.en-lista {
+      background: var(--accent-soft); color: var(--accent-dark); border-color: rgba(169,78,51,0.35);
+    }
+    .cuenta-hoja { max-width: 420px; }
+    .cuenta-mail {
+      font-size: 13px; font-weight: 700; color: var(--text-secondary); margin-bottom: 12px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .cuenta-fila {
+      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px;
+      padding: 0 4px; border: none; border-top: 1px solid var(--border-light);
+      background: none; font-family: inherit; font-size: 14.5px; font-weight: 700;
+      color: var(--text-primary); cursor: pointer; text-align: left;
+    }
+    .cuenta-fila > span { flex: 1; min-width: 0; }
+    .cuenta-fila > b {
+      min-width: 22px; padding: 2px 7px; border-radius: 11px; text-align: center;
+      background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 800;
+    }
+    .cuenta-fila svg { color: var(--text-secondary); flex-shrink: 0; }
+    .cuenta-salir {
+      display: block; width: 100%; margin-top: 14px; padding: 13px; border-radius: var(--radius);
+      border: 1.5px solid var(--border); background: var(--surface); color: var(--text-secondary);
+      font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+
+    /* ----- El producto en renglón ------------------------------------------
+       Los monta ProductoRenglon sólo hasta 640 px (useEsMovil), así que estas
+       reglas no necesitan media query: sin el marcado no pintan nada. */
+    .grid.renglones {
+      display: block; margin: 0 -12px; background: var(--surface);
+      border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    }
+    .pr {
+      display: flex; align-items: flex-start; gap: 12px; padding: 12px;
+      border-bottom: 1px solid var(--border-light); cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pr:last-child { border-bottom: none; }
+    .pr:active { background: var(--surface-2); }
+    .pr-img {
+      width: 72px; height: 72px; flex-shrink: 0; border-radius: 10px; overflow: hidden;
+      background: #F7F8F3; border: 1px solid var(--border-light);
+    }
+    .pr-img img { width: 100%; height: 100%; object-fit: contain; padding: 4px; mix-blend-mode: multiply; display: block; }
+    .pr-cuerpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .pr-nombre {
+      font-size: 14.5px; font-weight: 600; line-height: 1.3; color: var(--text-primary);
+      letter-spacing: -0.1px; display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .pr-precio-fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pr-precio { font-size: 20px; font-weight: 900; letter-spacing: -0.6px; line-height: 1.2; color: var(--text-primary); }
+    .pr-precio.offer { color: var(--danger); }
+    .pr-antes { font-size: 12.5px; font-weight: 500; color: var(--text-muted); text-decoration: line-through; }
+    .pr-donde {
+      display: flex; align-items: center; flex-wrap: wrap; column-gap: 5px;
+      font-size: 12.5px; line-height: 1.45; font-weight: 600; color: var(--text-secondary);
+    }
+    .pr-donde .pr-ahorro, .pr-donde .pr-otros { margin-left: 3px; }
+    .pr-donde img { width: 16px; height: 16px; object-fit: contain; flex-shrink: 0; }
+    .pr-super { font-weight: 800; color: var(--text-primary); }
+    .pr-zona { color: var(--info); }
+    .pr-ahorro { color: var(--success); font-weight: 700; }
+    .pr-ahorro.caro { color: #8A5A12; }
+    .pr-otros { color: var(--text-muted); }
+    .pr .card-promo { margin-top: 3px; font-size: 10px; padding: 3px 9px; }
+    .pr-acciones { display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; }
+    .pr-lista {
+      width: 44px; height: 44px; border-radius: 50%; border: none; cursor: pointer;
+      background: var(--ink); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .pr-lista.en-lista {
+      background: var(--success-light); color: var(--success);
+      box-shadow: inset 0 0 0 1.5px rgba(47,125,79,0.45);
+    }
+    .pr-fav {
+      width: 44px; height: 36px; border: none; background: none; cursor: pointer;
+      color: var(--text-muted); display: flex; align-items: center; justify-content: center;
+    }
+    .pr-fav.on { color: var(--danger); }
+
+    @media (max-width: 768px) {
+      /* ----- Encabezado: marca y región en una fila, buscador en la otra --- */
+      .header-inner { padding: 8px 12px; gap: 8px; }
+      .header-brand { flex: 0 1 auto; justify-content: flex-start; gap: 8px; }
+      .header-brand-icon { width: 34px; height: 34px; }
+      .header-brand-title { font-size: 21px; }
+      .header-brand-sub { display: none; }
+      .header-actions { margin-left: auto; flex-wrap: nowrap; }
+      /* Favoritos, Mi lista, el plan y la sesión bajan a .nav-inferior. */
+      .header-actions .en-nav { display: none; }
+      /* Pisa el `flex: 1 1 100%` del bloque de 360 px: con la fila reducida a
+         la región (y el carrito, con sesión) ya no hace falta un renglón propio. */
+      .region-select { flex: 0 1 auto; max-width: 200px; padding: 8px 10px; }
+      /* 16 px: con menos, Safari de iPhone hace zoom a la página al enfocar el
+         campo y hay que pellizcar para volver. */
+      .header-search-wrap input { font-size: 16px; padding-top: 9px; padding-bottom: 9px; }
+
+      /* ----- Navegación inferior ------------------------------------------ */
+      .nav-inferior {
+        display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 55;
+        background: rgba(255,255,255,0.96); border-top: 1px solid var(--border);
+        backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      .nav-inferior button {
+        position: relative; height: 58px; border: none; background: none; cursor: pointer;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        font-family: inherit; font-size: 11px; font-weight: 700; color: var(--text-secondary);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .nav-inferior button.on { color: var(--accent); }
+      .nav-badge {
+        position: absolute; top: 5px; left: 50%; margin-left: 5px;
+        min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+        background: var(--accent); color: var(--on-accent);
+        font-size: 10px; font-weight: 800; line-height: 17px; text-align: center;
+        box-shadow: 0 0 0 2px #fff;
+      }
+      /* El contenido termina arriba de la navegación; la barra de la lista se
+         apoya sobre ella en vez de taparla. */
+      .app-raiz { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
+      .app-raiz.con-barra-lista { padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
+      .barra-lista { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+
+      /* ----- Las pestañas y la cinta de logos las reemplaza la navegación -- */
+      .brandbar { margin-bottom: 10px; gap: 0; }
+      .brandbar-top .tabs { display: none; }
+      .logos-marquee { display: none; }
+
+      /* ----- Filtros y orden en UNA fila, que scrollea de costado ---------- */
+      .filtro-botones {
+        display: flex; flex: 1 1 100%; gap: 8px; overflow-x: auto;
+        margin: 0 -12px; padding: 0 12px 2px;
+        -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      }
+      .filtro-botones::-webkit-scrollbar { display: none; }
+      .mobile-filter-toggle, .orden-select {
+        flex: 0 0 auto; height: 42px; padding: 0 14px; border-radius: 999px;
+        font-size: 13px; box-shadow: none;
+      }
+      .mobile-filter-toggle.con-filtro { border-color: var(--ink); color: var(--text-primary); }
+      .mft-ico { display: none; }
+      .orden-select {
+        display: block; border: 1px solid var(--border); background-color: var(--surface);
+        color: var(--text-secondary); font-family: inherit; font-weight: 800; cursor: pointer;
+        -webkit-appearance: none; appearance: none; padding-right: 32px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F5C53' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat; background-position: right 12px center; background-size: 12px;
+      }
+      /* De la barra de orden queda sólo el contador: el orden pasó al
+         desplegable de arriba. `!important` porque .sort-controls trae su
+         `display:flex` en un style en línea. */
+      .sort-bar { margin-bottom: 8px; }
+      .sort-controls { display: none !important; }
+
+      /* ----- Mi lista: primero la respuesta, después el detalle ------------ */
+      .lista-resumen { padding: 12px; gap: 10px; }
+      .lista-titular { background: var(--ink); border-radius: var(--radius-lg); padding: 16px; }
+      .lista-titular-monto, .lista-titular.bien .lista-titular-monto {
+        color: var(--brand-crema-claro); font-size: 23px;
+      }
+      .lista-titular-monto span { color: var(--brand-salvia); }
+      /* Sin súper habitual el titular es "Más barato: X" y el total, que es
+         el dato, se lleva el renglón propio y el tamaño. */
+      .lista-titular.gondola .lista-titular-monto span {
+        display: block; font-size: 38px; font-weight: 900; letter-spacing: -1.4px;
+        line-height: 1.15; color: var(--brand-crema-claro);
+      }
+      .lista-titular-d { color: var(--brand-salvia); margin-top: 6px; }
+      .lista-titular-d strong { color: #fff; }
+      .lista-titular-cta {
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        width: 100%; min-height: 50px; padding: 12px 14px; border: none;
+        border-radius: var(--radius); background: var(--accent); color: var(--on-accent);
+        font-family: inherit; font-size: 14.5px; font-weight: 800; cursor: pointer;
+      }
+      .lista-titular-cta.bloqueado { background: var(--text-muted); }
+      .lista-titular-cta:disabled { opacity: 0.6; cursor: default; }
+
+      .lista-ranking {
+        display: block; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+      }
+      .lista-ranking-t {
+        padding: 9px 12px; font-size: 11px; font-weight: 800; text-transform: uppercase;
+        letter-spacing: 0.5px; color: var(--text-muted);
+        background: var(--surface-2); border-bottom: 1px solid var(--border-light);
+      }
+      .lr-fila {
+        display: flex; align-items: center; gap: 10px; min-height: 54px;
+        padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--border-light);
+      }
+      .lr-fila:last-child { border-bottom: none; }
+      .lr-fila.ganador { background: var(--success-light); }
+      /* Sin botón de carga: se reserva su lugar para que los totales alineen. */
+      .lr-fila.referencia { padding-right: 52px; }
+      .lr-pos { width: 16px; flex-shrink: 0; text-align: center; font-size: 12.5px; font-weight: 800; color: var(--text-muted); }
+      .lr-quien { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .lr-nombre { font-size: 14.5px; font-weight: 800; color: var(--text-primary); }
+      .lr-nota { font-size: 11.5px; font-weight: 600; color: #8A5A12; }
+      .lr-nota.completa, .lr-fila.referencia .lr-nota { color: var(--text-muted); }
+      .lr-plata { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+      .lr-total { font-size: 15px; font-weight: 900; color: var(--text-primary); }
+      .lr-dif { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+      .lr-fila.ganador .lr-pos, .lr-fila.ganador .lr-dif { color: var(--success); }
+      .lr-cargar {
+        width: 44px; height: 44px; flex-shrink: 0; border: none; border-radius: 50%;
+        background: none; color: var(--text-secondary); cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .lr-cargar:disabled { opacity: 0.35; cursor: default; }
+
+      .lista-ver-tabla {
+        display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+        width: 100%; padding: 13px 14px; margin-bottom: 10px; text-align: left;
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface); box-shadow: var(--shadow-sm);
+        font-family: inherit; cursor: pointer;
+      }
+      .lista-ver-tabla > span:first-child { font-size: 14px; font-weight: 800; color: var(--text-primary); }
+      .lista-ver-tabla-d { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+      .lista-ver-tabla-d:empty { display: none; }
+      .lista-grid-wrap.plegada { display: none; }
+      /* El detalle va pegado al resultado. En el marcado la invitación a
+         dejar el mail y el aviso de instalar están ANTES de la tabla (en
+         escritorio es el orden que sirve); acá bajan después de ella, para
+         que "Ver y editar" no quede a dos pantallas de la respuesta ni abra
+         la tabla lejos del botón. */
+      .lista-vista { display: flex; flex-direction: column; }
+      .lista-vista > .lista-guardar, .lista-vista > .aviso-instalar { order: 2; margin: 12px 0 0; }
+    }
+
   </style>
 <base target="_blank">
 </head>
@@ -5036,7 +5292,9 @@ function Modal({
   supersFiltro,
   regionCodigo,
   enLista = false,
-  onLista = null
+  onLista = null,
+  enCarrito = false,
+  onCarrito = null
 }) {
   const [historial, setHistorial] = React.useState([]);
   // El buzón se maneja acá adentro y no por props: `Modal` se monta en tres
@@ -5295,7 +5553,10 @@ function Modal({
   }, fmt(maxP))))), onLista && /*#__PURE__*/React.createElement("button", {
     className: `modal-lista-btn ${enLista ? "en-lista" : ""}`,
     onClick: () => onLista(producto)
-  }, enLista ? "✓ Está en tu lista · quitar" : "📋 Agregar a mi lista"), /*#__PURE__*/React.createElement("a", {
+  }, enLista ? "✓ Está en tu lista · quitar" : "📋 Agregar a mi lista"), onCarrito && /*#__PURE__*/React.createElement("button", {
+    className: `modal-lista-btn sec ${enCarrito ? "en-lista" : ""}`,
+    onClick: () => onCarrito(producto)
+  }, enCarrito ? "✓ En el carrito · quitar" : "🛒 Agregar al carrito del súper"), /*#__PURE__*/React.createElement("a", {
     href: urlEnSuper(producto),
     target: "_blank",
     rel: "noopener noreferrer",
@@ -9160,6 +9421,12 @@ function ListaView({
   const [compartido, setCompartido] = React.useState(null);
   // Si está abierto el detalle de qué va a cada súper en la compra en dos.
   const [verDos, setVerDos] = React.useState(false);
+  // En el celular la tabla producto × súper arranca plegada: ahí se veía un
+  // súper y medio de ocho, con un scroll adentro de otro, y era lo primero que
+  // aparecía después del resumen. La respuesta la da el ranking (.lista-ranking)
+  // y la tabla queda a un toque. En escritorio se ve siempre: el plegado es
+  // sólo CSS de hasta 768px (ver .lista-grid-wrap.plegada).
+  const [verTabla, setVerTabla] = React.useState(false);
 
   // Ficha del producto de una fila de la lista, con la MISMA forma que espera
   // <Modal> en la pestaña de productos. Se arma con lo que ya trajo /comparar
@@ -10222,7 +10489,9 @@ function ListaView({
     key: n,
     value: n
   }, n)));
-  return /*#__PURE__*/React.createElement("div", null, toolbar, buscadorEl, sinAcceso && /*#__PURE__*/React.createElement("div", {
+  return /*#__PURE__*/React.createElement("div", {
+    className: "lista-vista"
+  }, toolbar, buscadorEl, sinAcceso && /*#__PURE__*/React.createElement("div", {
     className: "plan-aviso calido"
   }, /*#__PURE__*/React.createElement("span", {
     className: "plan-aviso-ico"
@@ -10273,16 +10542,59 @@ function ListaView({
   }, habitual, " ya es tu mejor opci\xF3n"), /*#__PURE__*/React.createElement("div", {
     className: "lista-titular-d"
   }, "Esta lista sale ", /*#__PURE__*/React.createElement("strong", null, fmt(hab.total_estimado)), " ah\xED", brecha > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, ", ", fmt(brecha), " menos que en el s\xFAper m\xE1s caro"), ".")) : ganador ? /*#__PURE__*/React.createElement("div", {
-    className: "lista-titular"
+    className: "lista-titular gondola"
   }, /*#__PURE__*/React.createElement("div", {
     className: "lista-titular-monto"
   }, "M\xE1s barato: ", ganador.supermercado, " ", /*#__PURE__*/React.createElement("span", null, fmt(ganador.total_estimado))), brecha > 0 && /*#__PURE__*/React.createElement("div", {
     className: "lista-titular-d"
-  }, "Entre el s\xFAper m\xE1s barato y el m\xE1s caro hay ", /*#__PURE__*/React.createElement("strong", null, fmt(brecha)), " de diferencia (", pctDe(brecha, compCaro.total_estimado), "%) por esta misma lista.")) : null, opcionesHab.length > 1 && /*#__PURE__*/React.createElement("div", {
+  }, "Entre el s\xFAper m\xE1s barato y el m\xE1s caro hay ", /*#__PURE__*/React.createElement("strong", null, fmt(brecha)), " de diferencia (", pctDe(brecha, compCaro.total_estimado), "%) por esta misma lista.")) : null, ganador && ganador.cubiertos > 0 && /*#__PURE__*/React.createElement("button", {
+    className: `lista-titular-cta ${sinAcceso ? "bloqueado" : ""}`,
+    disabled: ocupado === ganador.supermercado,
+    title: sinAcceso ? "Cargar la lista al carrito es una función del abono" : undefined,
+    onClick: () => volcar(ganador.supermercado)
+  }, ocupado === ganador.supermercado ? "Cargando…" : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Icono, {
+    n: "carrito",
+    size: 18
+  }), " Cargar ", ganador.cubiertos === items.length ? `los ${ganador.cubiertos}` : ganador.cubiertos, " al carrito de ", ganador.supermercado)), opcionesHab.length > 1 && /*#__PURE__*/React.createElement("div", {
     className: "lista-resumen-linea lista-habitual-fila"
   }, /*#__PURE__*/React.createElement("span", null, hab ? "¿Dónde comprás hoy?" : "📍 ¿Dónde comprás hoy?"), " ", selectorHab, !hab && /*#__PURE__*/React.createElement("span", {
     className: "lista-habitual-nota"
-  }, "y te decimos cu\xE1nto ahorr\xE1s vos")), !mejorComp && /*#__PURE__*/React.createElement("div", {
+  }, "y te decimos cu\xE1nto ahorr\xE1s vos")), enRegion.length > 1 && /*#__PURE__*/React.createElement("div", {
+    className: "lista-ranking"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "lista-ranking-t"
+  }, "Tu lista en cada s\xFAper"), [...enRegion].sort((a, b) => a.total_estimado - b.total_estimado).concat(supers.filter(s => !superLlegaA(s.supermercado, regionCodigo))).map((s, i) => {
+    const llega = superLlegaA(s.supermercado, regionCodigo);
+    const esGanador = ganador && s.supermercado === ganador.supermercado;
+    const dif = ganador ? s.total_estimado - ganador.total_estimado : 0;
+    return /*#__PURE__*/React.createElement("div", {
+      key: s.supermercado,
+      className: `lr-fila ${esGanador ? "ganador" : ""} ${llega ? "" : "referencia"}`
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "lr-pos"
+    }, llega ? i + 1 : "·"), /*#__PURE__*/React.createElement("span", {
+      className: "lr-quien"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "lr-nombre"
+    }, s.supermercado), /*#__PURE__*/React.createElement("span", {
+      className: `lr-nota ${s.faltantes === 0 && llega ? "completa" : ""}`
+    }, !llega ? "no vende en tu región" : s.faltantes === 0 ? "lista completa" : `falta${s.faltantes > 1 ? "n" : ""} ${s.faltantes} · estimado`)), /*#__PURE__*/React.createElement("span", {
+      className: "lr-plata"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "lr-total"
+    }, fmt(s.total_estimado)), llega && ganador && /*#__PURE__*/React.createElement("span", {
+      className: "lr-dif"
+    }, esGanador ? "el que conviene" : dif > 0 ? `+${fmt(dif)}` : dif < 0 ? `−${fmt(-dif)}` : "igual")), llega && /*#__PURE__*/React.createElement("button", {
+      className: "lr-cargar",
+      disabled: ocupado === s.supermercado || s.cubiertos === 0,
+      "aria-label": `Cargar ${s.cubiertos} productos al carrito de ${s.supermercado}`,
+      title: sinAcceso ? "Cargar la lista al carrito es una función del abono" : `Cargar ${s.cubiertos} al carrito de ${s.supermercado}`,
+      onClick: () => volcar(s.supermercado)
+    }, /*#__PURE__*/React.createElement(Icono, {
+      n: "carrito",
+      size: 18
+    })));
+  })), !mejorComp && /*#__PURE__*/React.createElement("div", {
     className: "lista-resumen-linea"
   }, "\u26A0\uFE0F Ning\xFAn supermercado tiene la lista completa \u2014 los totales incluyen una estimaci\xF3n de lo que falta."), masBarato && mejorComp && masBarato.supermercado !== mejorComp.supermercado && /*#__PURE__*/React.createElement("div", {
     className: "lista-resumen-linea"
@@ -10347,8 +10659,14 @@ function ListaView({
   }, "No mandar m\xE1s")) : /*#__PURE__*/React.createElement(React.Fragment, null, "\uD83D\uDCED El resumen de los jueves est\xE1 apagado.", " ", /*#__PURE__*/React.createElement("button", {
     className: "lista-link",
     onClick: () => cambiarResumen(true)
-  }, "Activarlo")))), avisoEjemplo, invitacionCuenta, items.length >= 3 && /*#__PURE__*/React.createElement(AvisoInstalar, null), /*#__PURE__*/React.createElement("div", {
-    className: "lista-grid-wrap"
+  }, "Activarlo")))), avisoEjemplo, invitacionCuenta, items.length >= 3 && /*#__PURE__*/React.createElement(AvisoInstalar, null), /*#__PURE__*/React.createElement("button", {
+    className: "lista-ver-tabla",
+    "aria-expanded": verTabla,
+    onClick: () => setVerTabla(v => !v)
+  }, /*#__PURE__*/React.createElement("span", null, verTabla ? "Ocultar el detalle" : `Ver y editar ${items.length === 1 ? "el producto" : `los ${items.length} productos`}`), /*#__PURE__*/React.createElement("span", {
+    className: "lista-ver-tabla-d"
+  }, verTabla ? "" : "Precio de cada uno en cada súper, cantidades y quitar")), /*#__PURE__*/React.createElement("div", {
+    className: `lista-grid-wrap ${verTabla ? "" : "plegada"}`
   }, /*#__PURE__*/React.createElement("table", {
     className: "lista-grid"
   }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", {
@@ -10524,24 +10842,11 @@ function ListaView({
 // ---------------------------------------------------------------------------
 // ProductCard
 // ---------------------------------------------------------------------------
-const ProductCard = React.memo(function ProductCard({
-  p,
-  enCarrito,
-  enLista,
-  onFav,
-  onCarrito,
-  onLista,
-  onOpen,
-  supersVisibles,
-  regionCodigo,
-  conCuenta,
-  habitual
-}) {
-  const hasOffer = p.descuento_pct || p.promocion;
-  // Cadena que no vende en la región elegida: se ve el precio (el usuario la
-  // tildó a propósito, sirve de referencia) pero no se ofrece agregar al
-  // carrito, porque ese carrito no se puede cerrar desde acá.
-  const llegaAcá = superLlegaA(p.supermercado, regionCodigo);
+// La cuenta que comparten la tarjeta (escritorio) y el renglón (celular): con
+// quién se compara el precio de `p` y cuánto se ahorra. Vive en UNA función
+// para que las dos vistas no puedan decir números distintos del mismo producto.
+const AHORRO_MINIMO = 100; // solo mostramos el cartel si el monto supera este valor
+function compararPrecios(p, supersVisibles, habitual) {
   // Ocultar de la comparación los supers que el usuario destildó en el filtro
   const otros = (p.otros_supers || []).filter(o => !supersVisibles || supersVisibles.includes(o.supermercado));
   const hayComparacion = otros.length > 0;
@@ -10561,7 +10866,6 @@ const ProductCard = React.memo(function ProductCard({
   // Si el súper de esta card NO es el más barato, cuánto y en qué súper conviene comprarlo
   const masBarato = hayComparacion && !actualEsMejor ? listaPrecios[0] : null;
   const diffMasBarato = masBarato ? p.precio - masBarato.precio : 0;
-  const AHORRO_MINIMO = 100; // solo mostramos el cartel si el monto supera este valor
   // EL AHORRO SE DICE CONTRA UN SÚPER CON NOMBRE
   // Antes decía "Ahorrá $6.880 comprando acá" contra el más caro de todos, sin
   // decir cuál: un número grande que nadie podía verificar y que después la
@@ -10572,6 +10876,228 @@ const ProductCard = React.memo(function ProductCard({
   const refCaro = actualEsMejor ? otros.reduce((a, o) => !a || o.precio > a.precio ? o : a, null) : null;
   const refAhorro = refHabitual || refCaro;
   const ahorro = refAhorro ? refAhorro.precio - p.precio : 0;
+  return {
+    otros,
+    hayComparacion,
+    otrosOrdenados,
+    masBarato,
+    diffMasBarato,
+    refAhorro,
+    ahorro
+  };
+}
+
+// ¿La pantalla es angosta? Decide qué MARCADO se monta (tarjeta o renglón), no
+// sólo cómo se ve: montar los dos y esconder uno duplicaría los 30 productos
+// de la página en el DOM. Escucha el cambio para que girar el teléfono o
+// achicar la ventana cambie de vista sin recargar.
+function useEsMovil(max = 640) {
+  const consulta = `(max-width: ${max}px)`;
+  const [es, setEs] = React.useState(() => window.matchMedia(consulta).matches);
+  React.useEffect(() => {
+    const m = window.matchMedia(consulta);
+    const f = () => setEs(m.matches);
+    f();
+    // Safari anterior a 14 no tiene addEventListener en MediaQueryList.
+    if (m.addEventListener) m.addEventListener("change", f);else m.addListener(f);
+    return () => {
+      if (m.removeEventListener) m.removeEventListener("change", f);else m.removeListener(f);
+    };
+  }, [consulta]);
+  return es;
+}
+
+// Íconos de trazo para la navegación inferior y los renglones. Un emoji cambia
+// de dibujo y de tamaño según el sistema; acá hace falta que el ícono activo
+// tome el color del texto, y un emoji no se puede teñir.
+const ICONOS = {
+  productos: /*#__PURE__*/React.createElement("path", {
+    d: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"
+  }),
+  promos: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M3 4h8l10 10-8 8L3 12z"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "7.5",
+    cy: "8.5",
+    r: "1.5"
+  })),
+  lista: /*#__PURE__*/React.createElement("path", {
+    d: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"
+  }),
+  avisos: /*#__PURE__*/React.createElement("path", {
+    d: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"
+  }),
+  cuenta: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
+    cx: "12",
+    cy: "8",
+    r: "4"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M4 21a8 8 0 0 1 16 0"
+  })),
+  mas: /*#__PURE__*/React.createElement("path", {
+    d: "M12 5v14M5 12h14"
+  }),
+  listo: /*#__PURE__*/React.createElement("path", {
+    d: "M5 12.5l4.5 4.5L19 7.5"
+  }),
+  corazon: /*#__PURE__*/React.createElement("path", {
+    d: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+  }),
+  carrito: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M3 4h2l2.4 11h10.2l2-8H6.2"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "9.5",
+    cy: "19.5",
+    r: "1.5"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "17",
+    cy: "19.5",
+    r: "1.5"
+  })),
+  flecha: /*#__PURE__*/React.createElement("path", {
+    d: "M9 6l6 6-6 6"
+  })
+};
+function Icono({
+  n,
+  size = 22,
+  grosor = 2,
+  relleno = false
+}) {
+  return /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 24 24",
+    width: size,
+    height: size,
+    fill: relleno ? "currentColor" : "none",
+    stroke: "currentColor",
+    strokeWidth: grosor,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": "true",
+    focusable: "false"
+  }, ICONOS[n]);
+}
+
+// ---------------------------------------------------------------------------
+// ProductoRenglon — el producto en el celular
+// ---------------------------------------------------------------------------
+// En dos columnas cada tarjeta medía ~690 px de alto: en un teléfono entraba
+// menos de una fila por pantalla y ver 30 productos eran 11.400 px de scroll.
+// El renglón dice lo mismo que la tarjeta decide —qué es, cuánto sale, dónde y
+// cuánto se ahorra— y deja el detalle (los otros súper, el historial, el
+// carrito) en la ficha, que se abre tocándolo.
+const ProductoRenglon = React.memo(function ProductoRenglon({
+  p,
+  enLista,
+  onFav,
+  onLista,
+  onOpen,
+  supersVisibles,
+  regionCodigo,
+  habitual
+}) {
+  const hasOffer = p.descuento_pct || p.promocion;
+  const {
+    hayComparacion,
+    otrosOrdenados,
+    masBarato,
+    diffMasBarato,
+    refAhorro,
+    ahorro
+  } = compararPrecios(p, supersVisibles, habitual);
+  const zona = zonaDelPrecio(p, regionCodigo);
+  return /*#__PURE__*/React.createElement("div", {
+    className: `pr ${hasOffer ? "offer" : ""}`,
+    onClick: () => onOpen(p)
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "pr-img"
+  }, p.imagen_url && /*#__PURE__*/React.createElement("img", {
+    src: imgProducto(p.imagen_url, 200),
+    alt: "",
+    loading: "lazy",
+    decoding: "async"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "pr-cuerpo"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "pr-nombre"
+  }, p.nombre), /*#__PURE__*/React.createElement("div", {
+    className: "pr-precio-fila"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: `pr-precio ${hasOffer ? "offer" : ""}`
+  }, fmt(p.precio)), p.precio_original && /*#__PURE__*/React.createElement("span", {
+    className: "pr-antes"
+  }, fmt(p.precio_original)), p.descuento_pct ? /*#__PURE__*/React.createElement("span", {
+    className: "card-discount-inline"
+  }, "-", p.descuento_pct, "%") : null), /*#__PURE__*/React.createElement("div", {
+    className: "pr-donde"
+  }, /*#__PURE__*/React.createElement(SuperLogo, {
+    nombre: p.supermercado,
+    size: 16,
+    bare: true
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "pr-super"
+  }, p.supermercado), zona && /*#__PURE__*/React.createElement("span", {
+    className: "pr-zona",
+    title: `Precio de ${zona}. En ${p.supermercado} el precio cambia según la zona.`
+  }, "\xB7 ", zona), ahorro > AHORRO_MINIMO ? /*#__PURE__*/React.createElement("span", {
+    className: "pr-ahorro"
+  }, fmt(ahorro), " menos que en ", refAhorro.supermercado) : diffMasBarato > AHORRO_MINIMO ? /*#__PURE__*/React.createElement("span", {
+    className: "pr-ahorro caro"
+  }, fmt(diffMasBarato), " m\xE1s barato en ", masBarato.supermercado) : hayComparacion ? /*#__PURE__*/React.createElement("span", {
+    className: "pr-otros"
+  }, "y en ", otrosOrdenados.length, " s\xFAper m\xE1s") : null), p.promocion && !esPromoDescuento(p.promocion) && /*#__PURE__*/React.createElement("span", {
+    className: "card-promo",
+    style: {
+      background: promoColor(p.promocion)
+    }
+  }, p.promocion)), /*#__PURE__*/React.createElement("div", {
+    className: "pr-acciones"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: `pr-lista ${enLista ? "en-lista" : ""}`,
+    onClick: e => onLista(e, p),
+    "aria-label": enLista ? "Quitar de mi lista" : "Agregar a mi lista",
+    title: enLista ? "Quitar de mi lista" : "Agregar a mi lista para ver en qué súper sale menos"
+  }, /*#__PURE__*/React.createElement(Icono, {
+    n: enLista ? "listo" : "mas",
+    size: 20,
+    grosor: 2.5
+  })), /*#__PURE__*/React.createElement("button", {
+    className: `pr-fav ${p.favorito ? "on" : ""}`,
+    onClick: e => onFav(e, p.id),
+    "aria-label": p.favorito ? "Dejar de avisarme si baja" : "Avisame si baja de precio",
+    title: p.favorito ? "Quitar de favoritos" : "Te avisamos por mail cuando baje de precio"
+  }, /*#__PURE__*/React.createElement(Icono, {
+    n: "corazon",
+    size: 18,
+    relleno: !!p.favorito
+  }))));
+});
+const ProductCard = React.memo(function ProductCard({
+  p,
+  enCarrito,
+  enLista,
+  onFav,
+  onCarrito,
+  onLista,
+  onOpen,
+  supersVisibles,
+  regionCodigo,
+  conCuenta,
+  habitual
+}) {
+  const hasOffer = p.descuento_pct || p.promocion;
+  // Cadena que no vende en la región elegida: se ve el precio (el usuario la
+  // tildó a propósito, sirve de referencia) pero no se ofrece agregar al
+  // carrito, porque ese carrito no se puede cerrar desde acá.
+  const llegaAcá = superLlegaA(p.supermercado, regionCodigo);
+  const {
+    hayComparacion,
+    otrosOrdenados,
+    masBarato,
+    diffMasBarato,
+    refAhorro,
+    ahorro
+  } = compararPrecios(p, supersVisibles, habitual);
   return /*#__PURE__*/React.createElement("div", {
     className: `product-card ${hasOffer ? "offer" : ""}`,
     onClick: () => onOpen(p)
@@ -11524,6 +12050,7 @@ function App() {
   // false, así que nada de esto se dibuja.
   const [plan, setPlan] = React.useState(null);
   const [showPlan, setShowPlan] = React.useState(false);
+  const [showCuenta, setShowCuenta] = React.useState(false);
   // Lo que la lista abierta deja de ahorrar por estar del lado gratuito. Lo
   // calcula el backend sobre SU lista (no sobre un promedio) y lo sube
   // ListaView; vive acá porque quien lo muestra es el modal, que cuelga de App.
@@ -13092,8 +13619,25 @@ function App() {
     scrollSinAnimacion(0);
   }
   const mostrarBarraLista = listaItems.length > 0 && tab !== "lista";
+  // En el celular los productos van en renglones (ver ProductoRenglon).
+  const esMovil = useEsMovil(640);
+  // "Cuenta" de la navegación inferior: sin sesión abre el ingreso; con sesión,
+  // la hoja con lo que en escritorio vive en el encabezado (mail, plan, salir).
+  const abrirCuenta = () => {
+    if (usuario) {
+      setShowCuenta(true);
+      return;
+    }
+    setMotivoAuth(null);
+    setModoAuth("login");
+    setShowAuth(true);
+  };
+  const irATab = t => {
+    setTab(t);
+    scrollSinAnimacion(0);
+  };
   return /*#__PURE__*/React.createElement("div", {
-    className: mostrarBarraLista ? "con-barra-lista" : undefined
+    className: "app-raiz" + (mostrarBarraLista ? " con-barra-lista" : "")
   }, showWelcome && /*#__PURE__*/React.createElement(WelcomeModal, {
     onClose: cerrarWelcome
   }), legalTab && /*#__PURE__*/React.createElement(LegalModal, {
@@ -13178,7 +13722,11 @@ function App() {
     supersFiltro: supersVisibles,
     regionCodigo: regionCodigo,
     enLista: estaEnLista(modalProducto),
-    onLista: agregarProducto
+    onLista: agregarProducto,
+    enCarrito: carritoItems.some(i => i.producto_id === modalProducto.id),
+    onCarrito: token && !modalProducto._sinIdPropio && superLlegaA(modalProducto.supermercado, regionCodigo) ? p => toggleCarrito({
+      stopPropagation() {}
+    }, p) : null
   }), showEscaner && /*#__PURE__*/React.createElement(EscanerModal, {
     token: token,
     regionId: regionId,
@@ -13238,7 +13786,7 @@ function App() {
     key: r.id,
     value: r.id
   }, "\uD83D\uDCCD ", r.nombre))), /*#__PURE__*/React.createElement("button", {
-    className: `header-btn ${tab === "favoritos" ? "active" : ""}`,
+    className: `header-btn en-nav ${tab === "favoritos" ? "active" : ""}`,
     title: "Favoritos: te avisamos cuando bajan",
     onClick: () => {
       if (!token) {
@@ -13252,7 +13800,7 @@ function App() {
   }, "Favoritos"), stats.favoritos > 0 && /*#__PURE__*/React.createElement("span", {
     className: "header-btn-badge pink"
   }, fmtNum(stats.favoritos))), /*#__PURE__*/React.createElement("button", {
-    className: `header-btn ${tab === "lista" ? "active" : ""} ${!token ? "con-label" : ""}`,
+    className: `header-btn en-nav ${tab === "lista" ? "active" : ""} ${!token ? "con-label" : ""}`,
     onClick: irALista
   }, "\uD83D\uDCCB", /*#__PURE__*/React.createElement("span", {
     className: "btn-label"
@@ -13266,7 +13814,7 @@ function App() {
   }, "Carrito"), totalCarrito > 0 && /*#__PURE__*/React.createElement("span", {
     className: "header-btn-badge yellow"
   }, fmtNum(totalCarrito))), token && plan && plan.paywall_activo && /*#__PURE__*/React.createElement("button", {
-    className: `plan-chip ${plan.plan === "pago" && plan.abono.estado !== "morosa" ? "activo" : plan.plan === "cortesia" ? "activo" : plan.plan === "gratis" || plan.abono.estado === "morosa" || plan.plan === "prueba" && plan.prueba.dias_restantes <= 5 ? "urgente" : ""}`,
+    className: `plan-chip en-nav ${plan.plan === "pago" && plan.abono.estado !== "morosa" ? "activo" : plan.plan === "cortesia" ? "activo" : plan.plan === "gratis" || plan.abono.estado === "morosa" || plan.plan === "prueba" && plan.prueba.dias_restantes <= 5 ? "urgente" : ""}`,
     onClick: () => setShowPlan(true),
     title: "Ver tu plan"
   }, plan.abono.estado === "morosa" ? /*#__PURE__*/React.createElement(React.Fragment, null, "\u26A0\uFE0F", /*#__PURE__*/React.createElement("span", {
@@ -13284,14 +13832,14 @@ function App() {
   }, " Prueba gratis")) : /*#__PURE__*/React.createElement(React.Fragment, null, "\uD83D\uDD13", /*#__PURE__*/React.createElement("span", {
     className: "btn-label"
   }, " Mejorar plan"))), usuario ? /*#__PURE__*/React.createElement("div", {
-    className: "header-user"
+    className: "header-user en-nav"
   }, /*#__PURE__*/React.createElement("span", {
     className: "header-user-email"
   }, usuario.email), /*#__PURE__*/React.createElement("button", {
     className: "header-user-btn ghost",
     onClick: handleLogout
   }, "Salir")) : /*#__PURE__*/React.createElement("button", {
-    className: "header-user-btn",
+    className: "header-user-btn en-nav",
     onClick: () => {
       setMotivoAuth(null);
       setModoAuth("login");
@@ -13357,13 +13905,30 @@ function App() {
     onClick: () => setTab("cronograma")
   }, "\uD83D\uDCB8 Promos Bancarias")), tab !== "carrito" && tab !== "cronograma" && /*#__PURE__*/React.createElement("div", {
     className: "filtro-botones"
-  }, [["super", "🏬", "Supermercados"], ["cat", "🗂️", "Categorías"]].map(([k, ico, txt]) => /*#__PURE__*/React.createElement("button", {
+  }, [["super", "🏬", "Supermercados"], ["cat", "🗂️", catFiltro !== "Todas" ? CAT_LABELS[catFiltro] || catFiltro : "Categorías"]].map(([k, ico, txt]) => /*#__PURE__*/React.createElement("button", {
     key: k,
-    className: `mobile-filter-toggle ${sidebarOpen && filtroSeccion === k ? "on" : ""}`,
+    className: `mobile-filter-toggle ${sidebarOpen && filtroSeccion === k ? "on" : ""} ${k === "cat" && catFiltro !== "Todas" ? "con-filtro" : ""}`,
     onClick: () => abrirFiltros(k)
-  }, ico, " ", txt, /*#__PURE__*/React.createElement("span", {
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "mft-ico"
+  }, ico, " "), txt, /*#__PURE__*/React.createElement("span", {
     className: "mft-chev"
-  }, sidebarOpen && filtroSeccion === k ? "▴" : "▾"))))), tab !== "lista" && /*#__PURE__*/React.createElement("div", {
+  }, sidebarOpen && filtroSeccion === k ? "▴" : "▾"))), tab !== "lista" && /*#__PURE__*/React.createElement("select", {
+    className: "orden-select",
+    value: orden,
+    onChange: e => setOrden(e.target.value),
+    "aria-label": "Ordenar los productos"
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "popular"
+  }, "M\xE1s populares"), /*#__PURE__*/React.createElement("option", {
+    value: "precio-asc"
+  }, "Menor precio"), /*#__PURE__*/React.createElement("option", {
+    value: "precio-desc"
+  }, "Mayor precio"), /*#__PURE__*/React.createElement("option", {
+    value: "descuento"
+  }, "Mayor descuento"), /*#__PURE__*/React.createElement("option", {
+    value: "reciente"
+  }, "M\xE1s reciente")))), tab !== "lista" && /*#__PURE__*/React.createElement("div", {
     className: "logos-marquee"
   }, /*#__PURE__*/React.createElement("span", {
     className: "logos-label"
@@ -13495,8 +14060,46 @@ function App() {
   }, "Ver todos los supermercados")) : /*#__PURE__*/React.createElement("div", {
     className: "empty-state-desc"
   }, "Prob\xE1 con otros filtros o t\xE9rminos de b\xFAsqueda. Tambi\xE9n pod\xE9s reiniciar los filtros haciendo clic en el logo.")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "grid"
-  }, loading ? Array.from({
+    className: esMovil ? "grid renglones" : "grid"
+  }, loading ? esMovil ? Array.from({
+    length: 6
+  }).map((_, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    className: "pr",
+    style: {
+      pointerEvents: "none"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "pr-img"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "skeleton",
+    style: {
+      width: "100%",
+      height: "100%"
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "pr-cuerpo"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "skeleton",
+    style: {
+      width: "90%",
+      height: 16
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "skeleton",
+    style: {
+      width: "45%",
+      height: 22,
+      marginTop: 6
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "skeleton",
+    style: {
+      width: "70%",
+      height: 14,
+      marginTop: 6
+    }
+  })))) : Array.from({
     length: 8
   }).map((_, i) => /*#__PURE__*/React.createElement("div", {
     key: i,
@@ -13534,7 +14137,17 @@ function App() {
       height: 24,
       marginTop: 8
     }
-  })))) : productosVisibles.map(p => /*#__PURE__*/React.createElement(ProductCard, {
+  })))) : esMovil ? productosVisibles.map(p => /*#__PURE__*/React.createElement(ProductoRenglon, {
+    key: p.id,
+    p: p,
+    enLista: p.ean && listaEans.has(p.ean) || listaPids.has(p.id),
+    onFav: toggleFav,
+    onLista: onListaTarjeta,
+    onOpen: setModalProducto,
+    supersVisibles: supersVisibles,
+    regionCodigo: regionCodigo,
+    habitual: superHabitual
+  })) : productosVisibles.map(p => /*#__PURE__*/React.createElement(ProductCard, {
     key: p.id,
     p: p,
     enCarrito: carritoItems.some(i => i.producto_id === p.id),
@@ -13581,7 +14194,115 @@ function App() {
     className: "barra-lista-t"
   }, listaItems.length === 1 ? "en tu lista · sumá más" : "en tu lista"), /*#__PURE__*/React.createElement("span", {
     className: "barra-lista-cta"
-  }, listaItems.length === 1 ? "Ver mi lista →" : "Ver dónde sale menos →")));
+  }, listaItems.length === 1 ? "Ver mi lista →" : "Ver dónde sale menos →")), /*#__PURE__*/React.createElement("nav", {
+    className: "nav-inferior",
+    "aria-label": "Secciones"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: tab === "todos" ? "on" : "",
+    "aria-current": tab === "todos" ? "page" : undefined,
+    onClick: () => irATab("todos")
+  }, /*#__PURE__*/React.createElement(Icono, {
+    n: "productos"
+  }), /*#__PURE__*/React.createElement("span", null, "Productos")), /*#__PURE__*/React.createElement("button", {
+    className: tab === "cronograma" ? "on" : "",
+    "aria-current": tab === "cronograma" ? "page" : undefined,
+    onClick: () => irATab("cronograma")
+  }, /*#__PURE__*/React.createElement(Icono, {
+    n: "promos"
+  }), /*#__PURE__*/React.createElement("span", null, "Promos")), /*#__PURE__*/React.createElement("button", {
+    className: tab === "lista" ? "on" : "",
+    "aria-current": tab === "lista" ? "page" : undefined,
+    onClick: irALista
+  }, /*#__PURE__*/React.createElement(Icono, {
+    n: "lista"
+  }), /*#__PURE__*/React.createElement("span", null, "Mi lista"), listaItems.length > 0 && /*#__PURE__*/React.createElement("b", {
+    className: "nav-badge"
+  }, fmtNum(listaItems.length))), /*#__PURE__*/React.createElement("button", {
+    className: tab === "favoritos" ? "on" : "",
+    "aria-current": tab === "favoritos" ? "page" : undefined,
+    onClick: () => {
+      if (!token) {
+        pedirCuenta("favoritos");
+        return;
+      }
+      irATab("favoritos");
+    }
+  }, /*#__PURE__*/React.createElement(Icono, {
+    n: "avisos"
+  }), /*#__PURE__*/React.createElement("span", null, "Avisos"), stats.favoritos > 0 && /*#__PURE__*/React.createElement("b", {
+    className: "nav-badge"
+  }, fmtNum(stats.favoritos))), /*#__PURE__*/React.createElement("button", {
+    className: showCuenta ? "on" : "",
+    onClick: abrirCuenta
+  }, /*#__PURE__*/React.createElement(Icono, {
+    n: "cuenta"
+  }), /*#__PURE__*/React.createElement("span", null, usuario ? "Cuenta" : "Ingresar"))), showCuenta && usuario && /*#__PURE__*/React.createElement("div", {
+    className: "modal-overlay",
+    onClick: () => setShowCuenta(false)
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "modal cuenta-hoja",
+    onClick: e => e.stopPropagation()
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "modal-header"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "modal-title"
+  }, "Tu cuenta"), /*#__PURE__*/React.createElement("button", {
+    className: "modal-close",
+    onClick: () => setShowCuenta(false),
+    "aria-label": "Cerrar"
+  }, "\u2715")), /*#__PURE__*/React.createElement("div", {
+    className: "modal-body"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "cuenta-mail"
+  }, usuario.email), /*#__PURE__*/React.createElement("button", {
+    className: "cuenta-fila",
+    onClick: () => {
+      setShowCuenta(false);
+      irATab("carrito");
+    }
+  }, /*#__PURE__*/React.createElement(Icono, {
+    n: "carrito",
+    size: 20
+  }), /*#__PURE__*/React.createElement("span", null, "Mi carrito"), totalCarrito > 0 && /*#__PURE__*/React.createElement("b", null, fmtNum(totalCarrito)), /*#__PURE__*/React.createElement(Icono, {
+    n: "flecha",
+    size: 16,
+    grosor: 2.5
+  })), plan && plan.paywall_activo && /*#__PURE__*/React.createElement("button", {
+    className: "cuenta-fila",
+    onClick: () => {
+      setShowCuenta(false);
+      setShowPlan(true);
+    }
+  }, /*#__PURE__*/React.createElement(Icono, {
+    n: "promos",
+    size: 20
+  }), /*#__PURE__*/React.createElement("span", null, "Mi plan"), /*#__PURE__*/React.createElement(Icono, {
+    n: "flecha",
+    size: 16,
+    grosor: 2.5
+  })), /*#__PURE__*/React.createElement("button", {
+    className: "cuenta-fila",
+    onClick: () => {
+      setShowCuenta(false);
+      setSugerencia({
+        tipoInicial: "sugerencia",
+        contexto: null
+      });
+    }
+  }, /*#__PURE__*/React.createElement(Icono, {
+    n: "avisos",
+    size: 20
+  }), /*#__PURE__*/React.createElement("span", null, "Sugerencias y reportes"), /*#__PURE__*/React.createElement(Icono, {
+    n: "flecha",
+    size: 16,
+    grosor: 2.5
+  })), /*#__PURE__*/React.createElement("button", {
+    className: "cuenta-salir",
+    onClick: () => {
+      setShowCuenta(false);
+      handleLogout();
+    }
+  }, "Cerrar sesi\xF3n")))));
 }
 
 // Saca la pantalla de carga / contenido para buscadores del <body> y monta la
